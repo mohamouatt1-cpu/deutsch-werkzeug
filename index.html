@@ -14,6 +14,18 @@
 <body>
   <header><h1>Mein Deutsch-Werkzeug</h1></header>
   <main>
+    <section aria-labelledby="titel-test">
+      <h2 id="titel-test">Aussprache testen</h2>
+      <p>Höre dir den Satz an, sprich ihn nach und vergleiche dich mit dem Vorbild.</p>
+      <fieldset>
+        <legend>Stimme</legend>
+        <label class="wahl"><input type="radio" name="stimme" value="geraet"> Stimme des Geräts (unbegrenzt)</label>
+        <label class="wahl"><input type="radio" name="stimme" value="gemini"> Gemini-Stimme (etwa 20-mal am Tag)</label>
+      </fieldset>
+      <div id="saetze"></div>
+      <p class="hinweis">Die Tipps kommen von einer KI und können falsch sein. Deine Aufnahme geht erst an Google, wenn du auf „Tipps holen“ tippst.</p>
+    </section>
+
     <section aria-labelledby="titel-einstellungen">
       <h2 id="titel-einstellungen">Einstellungen</h2>
       <p id="schluessel-status"></p>

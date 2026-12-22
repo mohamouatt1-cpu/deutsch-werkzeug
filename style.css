@@ -27,7 +27,7 @@ li { margin-block: .4rem; }
 form { display: grid; gap: .5rem; }
 label { font-weight: 600; }
 input, button { font: inherit; min-height: 44px; border-radius: 8px; padding: .5rem .9rem; }
-input { width: 100%; border: 1px solid var(--rand); background: var(--grund); color: var(--text); }
+input:not([type="radio"]) { width: 100%; border: 1px solid var(--rand); background: var(--grund); color: var(--text); }
 button { border: 1px solid var(--akzent); background: var(--akzent); color: var(--auf-akzent); font-weight: 600; cursor: pointer; }
 button.zweitrangig { background: transparent; color: var(--akzent); }
 button:disabled { opacity: .55; cursor: default; }
@@ -36,3 +36,17 @@ button:disabled { opacity: .55; cursor: default; }
 .hinweis { color: var(--leise); font-size: .95rem; }
 #meldung { min-height: 1.6em; font-weight: 600; }
 #meldung.fehler { color: var(--fehler); }
+
+section + section { margin-top: 1rem; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { font-weight: 600; padding: 0; }
+.wahl { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 400; }
+.wahl input { min-height: 0; width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--akzent); }
+.baustein { border-top: 1px solid light-dark(#d5dcd9, #3a4441); padding-block: 1rem; }
+.uebungssatz { font-size: 1.2rem; font-weight: 600; margin: 0; }
+.baustein-meldung { margin: .75rem 0 0; }
+.baustein-meldung:empty { display: none; }
+.baustein-meldung.fehler { color: var(--fehler); }
+.tipps { margin: .5rem 0 0; padding-left: 1.2rem; }
+.tipps:empty { display: none; }
+button.nimmt-auf { background: var(--fehler); border-color: var(--fehler); color: light-dark(#ffffff, #2a0d0a); }

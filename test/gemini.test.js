@@ -36,7 +36,7 @@ test("sendet store:false und keinen Api-Revision-Header", async () => {
   await frage(fetchFn);
   const { url, init, body } = aufrufe[0];
   assert.equal(body.store, false);
-  assert.equal(body.model, "gemini-3.8-flash");
+  assert.equal(body.model, "gemini-3.5-flash-lite");
   assert.deepEqual(body.response_format, { type: "text", mime_type: "application/json", schema: SCHEMA });
   assert.deepEqual(Object.keys(init.headers).sort(), ["Content-Type", "x-goog-api-key"]);
   assert.ok(!url.includes("TEST"));
@@ -47,10 +47,23 @@ test("liest JSON aus dem letzten model_output", async () => {
   assert.deepEqual(await frage(fetchFn), { a: 1 });
 });
 
-test("429 beim ersten Modell nutzt gemini-3.5-flash-lite", async () => {
+test("429 beim ersten Modell nutzt das andere Modell", async () => {
   const { fetchFn, aufrufe } = falschesFetch(antwort(429, {}), erfolg('{"a":2}'));
   assert.deepEqual(await frage(fetchFn), { a: 2 });
+  assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+});
+
+test("gruendlich fragt zuerst das stärkere Modell", async () => {
+  const { fetchFn, aufrufe } = falschesFetch(antwort(503, {}), erfolg('{"a":3}'));
+  await frageJson({ schluessel: "TEST", eingabe: "x", schema: SCHEMA, gruendlich: true, fetchFn });
   assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+});
+
+test("Stimme weicht bei erreichtem Limit auf das zweite Stimmmodell aus", async () => {
+  const audio = antwort(200, { status: "completed", steps: [{ type: "model_output", content: [{ type: "audio", data: "QQ==" }] }] });
+  const { fetchFn, aufrufe } = falschesFetch(antwort(429, {}), audio);
+  assert.equal(await frageStimme({ schluessel: "TEST", text: "Hallo", fetchFn }), "QQ==");
+  assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]);
 });
 
 test("429 bei beiden Modellen ergibt art limit", async () => {

@@ -1,5 +1,13 @@
 import { frageJson, fehlertext } from "./gemini.js";
-import { ladeSchluessel, speichereSchluessel, loescheSchluessel } from "./speicher.js";
+import { ladeSchluessel, speichereSchluessel, loescheSchluessel, ladeStimme, speichereStimme } from "./speicher.js";
+import { aufnahmeBaustein } from "./tipps.js";
+
+// Vorläufige Testseite (Aufgabe 2 im Bauplan)
+const TESTSAETZE = [
+  "Die Rechnung muss bis Freitag bezahlt werden.",
+  "Könntest du mir kurz helfen? Ich komme hier nicht weiter.",
+  "Die Auszubildenden besprechen den Ablauf mit der Ausbilderin.",
+];
 
 const feld = (id) => document.getElementById(id);
 
@@ -51,3 +59,9 @@ feld("testen").addEventListener("click", async () => {
 });
 
 zeigeStatus();
+
+document.getElementById("saetze").append(...TESTSAETZE.map(aufnahmeBaustein));
+for (const wahl of document.querySelectorAll('input[name="stimme"]')) {
+  wahl.checked = wahl.value === ladeStimme();
+  wahl.addEventListener("change", () => speichereStimme(wahl.value));
+}

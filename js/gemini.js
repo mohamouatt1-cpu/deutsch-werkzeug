@@ -2,8 +2,11 @@
 // Wichtig: Kein Api-Revision-Header, sonst lehnt Google Browser-Anfragen mit 403 ab.
 
 const ADRESSE = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const TEXTMODELLE = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
-const STIMMMODELL = "gemini-3.8-flash-tts";
+// Gratis-Limits pro Tag (Stand 22.12.2026): Flash-Lite 500, Flash 20, jede Stimme 10.
+// Deshalb ist Flash-Lite der Normalfall und Flash nur für die Aussprache-Tipps zuerst dran.
+const SPARSAM = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const GRUENDLICH = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+const STIMMEN = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
 const ZEITLIMIT_MS = 40_000;
 
 const FEHLERTEXTE = {
@@ -60,20 +63,12 @@ function letzterInhalt(daten, typ) {
   return (ausgabe?.content ?? []).filter((c) => c.type === typ);
 }
 
-export async function frageJson({ schluessel, eingabe, schema, fetchFn = fetch }) {
+// Fragt die Modelle der Reihe nach, wenn eines am Limit oder überlastet ist.
+async function mitErsatz(modelle, frage) {
   let letzterFehler;
-  for (const model of TEXTMODELLE) {
+  for (const model of modelle) {
     try {
-      const daten = await sende(schluessel, {
-        model,
-        input: eingabe,
-        response_format: { type: "text", mime_type: "application/json", schema },
-      }, fetchFn);
-      try {
-        return JSON.parse(letzterInhalt(daten, "text").map((c) => c.text).join(""));
-      } catch {
-        throw new GeminiFehler("antwort");
-      }
+      return await frage(model);
     } catch (fehler) {
       if (fehler.art !== "limit" && fehler.art !== "ueberlastet") throw fehler;
       letzterFehler = fehler;
@@ -82,16 +77,33 @@ export async function frageJson({ schluessel, eingabe, schema, fetchFn = fetch }
   throw letzterFehler;
 }
 
-export async function frageStimme({ schluessel, text, langsam = false, fetchFn = fetch }) {
+export function frageJson({ schluessel, eingabe, schema, gruendlich = false, fetchFn = fetch }) {
+  return mitErsatz(gruendlich ? GRUENDLICH : SPARSAM, async (model) => {
+    const daten = await sende(schluessel, {
+      model,
+      input: eingabe,
+      response_format: { type: "text", mime_type: "application/json", schema },
+    }, fetchFn);
+    try {
+      return JSON.parse(letzterInhalt(daten, "text").map((c) => c.text).join(""));
+    } catch {
+      throw new GeminiFehler("antwort");
+    }
+  });
+}
+
+export function frageStimme({ schluessel, text, langsam = false, fetchFn = fetch }) {
   const teil = { type: "text", text };
   if (langsam) teil.annotations = [{ type: "speech_metadata", style: "langsam und deutlich" }];
-  const daten = await sende(schluessel, {
-    model: STIMMMODELL,
-    input: [{ type: "user_input", content: [teil] }],
-    response_format: { type: "audio" },
-    generation_config: { speech_config: [{ voice: "Kore" }] },
-  }, fetchFn);
-  const audio = letzterInhalt(daten, "audio").at(-1)?.data;
-  if (!audio) throw new GeminiFehler("antwort");
-  return audio;
+  return mitErsatz(STIMMEN, async (model) => {
+    const daten = await sende(schluessel, {
+      model,
+      input: [{ type: "user_input", content: [teil] }],
+      response_format: { type: "audio" },
+      generation_config: { speech_config: [{ voice: "Kore" }] },
+    }, fetchFn);
+    const audio = letzterInhalt(daten, "audio").at(-1)?.data;
+    if (!audio) throw new GeminiFehler("antwort");
+    return audio;
+  });
 }
