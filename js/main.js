@@ -1,0 +1,53 @@
+import { frageJson, fehlertext } from "./gemini.js";
+import { ladeSchluessel, speichereSchluessel, loescheSchluessel } from "./speicher.js";
+
+const feld = (id) => document.getElementById(id);
+
+function melde(text, istFehler = false) {
+  feld("meldung").textContent = text;
+  feld("meldung").classList.toggle("fehler", istFehler);
+}
+
+function zeigeStatus() {
+  const vorhanden = Boolean(ladeSchluessel());
+  feld("schluessel-status").textContent = vorhanden
+    ? "Auf diesem Gerät ist ein Schlüssel gespeichert."
+    : "Auf diesem Gerät ist noch kein Schlüssel gespeichert.";
+  feld("testen").disabled = !vorhanden;
+  feld("loeschen").disabled = !vorhanden;
+}
+
+feld("schluessel-form").addEventListener("submit", (ereignis) => {
+  ereignis.preventDefault();
+  const eingabe = feld("schluessel").value.trim();
+  if (!eingabe) return melde("Füge zuerst deinen Schlüssel ein.", true);
+  speichereSchluessel(eingabe);
+  feld("schluessel").value = "";
+  zeigeStatus();
+  melde("Gespeichert. Teste jetzt die Verbindung.");
+});
+
+feld("loeschen").addEventListener("click", () => {
+  loescheSchluessel();
+  zeigeStatus();
+  melde("Der Schlüssel wurde von diesem Gerät gelöscht.");
+});
+
+feld("testen").addEventListener("click", async () => {
+  feld("testen").disabled = true;
+  melde("Verbindung wird getestet …");
+  try {
+    await frageJson({
+      schluessel: ladeSchluessel(),
+      eingabe: "Antworte mit bereit = true.",
+      schema: { type: "object", properties: { bereit: { type: "boolean" } }, required: ["bereit"] },
+    });
+    melde("Verbunden. Alles funktioniert.");
+  } catch (fehler) {
+    melde(fehlertext(fehler), true);
+  } finally {
+    zeigeStatus();
+  }
+});
+
+zeigeStatus();

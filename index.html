@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com; media-src 'self' blob: data:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Mein Deutsch-Werkzeug</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header><h1>Mein Deutsch-Werkzeug</h1></header>
+  <main>
+    <section aria-labelledby="titel-einstellungen">
+      <h2 id="titel-einstellungen">Einstellungen</h2>
+      <p id="schluessel-status"></p>
+
+      <form id="schluessel-form">
+        <label for="schluessel">Dein Gemini-Schlüssel</label>
+        <input id="schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <button type="submit">Speichern</button>
+      </form>
+      <div class="knopfreihe">
+        <button id="testen" type="button" class="zweitrangig">Verbindung testen</button>
+        <button id="loeschen" type="button" class="zweitrangig">Schlüssel löschen</button>
+      </div>
+      <p id="meldung" role="status"></p>
+
+      <h3>So bekommst du einen Schlüssel</h3>
+      <ol>
+        <li>Öffne <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> und melde dich mit deinem Google-Konto an.</li>
+        <li>Erstelle dort einen neuen API-Schlüssel.</li>
+        <li>Wichtig: Aktiviere <strong>keine Abrechnung</strong> und gib keine Zahlungsdaten ein. So bleibt alles kostenlos.</li>
+        <li>Kopiere den Schlüssel, füge ihn oben ein und tippe auf „Speichern“.</li>
+      </ol>
+      <p class="hinweis">Der Schlüssel wird nur in diesem Browser gespeichert und nur an Google gesendet. Gib ihn niemandem weiter.</p>
+    </section>
+  </main>
+</body>
+</html>

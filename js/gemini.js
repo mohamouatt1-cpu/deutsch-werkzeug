@@ -1,0 +1,97 @@
+// Anfragen an die Gemini-API, direkt aus dem Browser.
+// Wichtig: Kein Api-Revision-Header, sonst lehnt Google Browser-Anfragen mit 403 ab.
+
+const ADRESSE = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const TEXTMODELLE = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+const STIMMMODELL = "gemini-3.8-flash-tts";
+const ZEITLIMIT_MS = 40_000;
+
+const FEHLERTEXTE = {
+  offline: "Keine Internetverbindung. Deine Lernliste funktioniert trotzdem.",
+  limit: "Das kostenlose Limit ist gerade erreicht. Versuch es in einer Minute noch einmal. Klappt es dann nicht, geht es morgen Vormittag weiter.",
+  schluessel: "Dein Schlüssel funktioniert nicht. Prüfe ihn in den Einstellungen.",
+  ueberlastet: "Gemini ist gerade überlastet. Versuch es gleich noch einmal.",
+  antwort: "Die Antwort war unvollständig. Versuch es bitte noch einmal.",
+};
+
+export class GeminiFehler extends Error {
+  constructor(art) {
+    super(art);
+    this.name = "GeminiFehler";
+    this.art = art;
+  }
+}
+
+export function fehlertext(fehler) {
+  return FEHLERTEXTE[fehler?.art] ?? "Etwas ist schiefgelaufen. Versuch es bitte noch einmal.";
+}
+
+async function fehlerart(antwort) {
+  if (antwort.status === 401 || antwort.status === 403) return "schluessel";
+  if (antwort.status === 429) return "limit";
+  if (antwort.status >= 500) return "ueberlastet";
+  const text = await antwort.text().catch(() => "");
+  return /api key/i.test(text) ? "schluessel" : "antwort";
+}
+
+async function sende(schluessel, inhalt, fetchFn) {
+  if (!schluessel) throw new GeminiFehler("schluessel");
+  let antwort;
+  let daten;
+  try {
+    antwort = await fetchFn(ADRESSE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": schluessel },
+      body: JSON.stringify({ ...inhalt, store: false }),
+      signal: AbortSignal.timeout(ZEITLIMIT_MS),
+    });
+    if (antwort.ok) daten = await antwort.json();
+  } catch (fehler) {
+    if (fehler?.name === "TimeoutError" || fehler?.name === "AbortError") throw new GeminiFehler("ueberlastet");
+    throw new GeminiFehler(fehler instanceof SyntaxError ? "antwort" : "offline");
+  }
+  if (!antwort.ok) throw new GeminiFehler(await fehlerart(antwort));
+  if (daten?.status !== "completed") throw new GeminiFehler("antwort");
+  return daten;
+}
+
+function letzterInhalt(daten, typ) {
+  const ausgabe = (daten.steps ?? []).filter((s) => s.type === "model_output").at(-1);
+  return (ausgabe?.content ?? []).filter((c) => c.type === typ);
+}
+
+export async function frageJson({ schluessel, eingabe, schema, fetchFn = fetch }) {
+  let letzterFehler;
+  for (const model of TEXTMODELLE) {
+    try {
+      const daten = await sende(schluessel, {
+        model,
+        input: eingabe,
+        response_format: { type: "text", mime_type: "application/json", schema },
+      }, fetchFn);
+      try {
+        return JSON.parse(letzterInhalt(daten, "text").map((c) => c.text).join(""));
+      } catch {
+        throw new GeminiFehler("antwort");
+      }
+    } catch (fehler) {
+      if (fehler.art !== "limit" && fehler.art !== "ueberlastet") throw fehler;
+      letzterFehler = fehler;
+    }
+  }
+  throw letzterFehler;
+}
+
+export async function frageStimme({ schluessel, text, langsam = false, fetchFn = fetch }) {
+  const teil = { type: "text", text };
+  if (langsam) teil.annotations = [{ type: "speech_metadata", style: "langsam und deutlich" }];
+  const daten = await sende(schluessel, {
+    model: STIMMMODELL,
+    input: [{ type: "user_input", content: [teil] }],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice: "Kore" }] },
+  }, fetchFn);
+  const audio = letzterInhalt(daten, "audio").at(-1)?.data;
+  if (!audio) throw new GeminiFehler("antwort");
+  return audio;
+}
