@@ -28,15 +28,24 @@ export function zuWav(samples, rate) {
   return bytes;
 }
 
-// Prüft Stücke von 0,1 s: Ein kurzer Satz mit langer Pause ist nicht still.
-export function istStill(samples) {
+// Lautestes Stück von 0,1 s: Ein kurzer Satz mit langer Pause ist nicht still.
+function lautstaerke(samples) {
   const stueck = RATE / 10;
+  let lauteste = 0;
   for (let start = 0; start < samples.length; start += stueck) {
     const teil = samples.subarray(start, start + stueck);
-    const wert = Math.sqrt(teil.reduce((summe, s) => summe + s * s, 0) / teil.length);
-    if (wert >= 0.01) return false;
+    lauteste = Math.max(lauteste, Math.sqrt(teil.reduce((summe, s) => summe + s * s, 0) / teil.length));
   }
-  return true;
+  return lauteste;
+}
+export const istStill = (samples) => lautstaerke(samples) < 0.004;
+export const istLeise = (samples) => lautstaerke(samples) < 0.03;
+
+// Hebt leise Aufnahmen an, zum Beispiel wenn der Laptop weit weg steht.
+export function verstaerke(samples) {
+  const spitze = samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+  const faktor = spitze ? Math.min(12, Math.max(1, 0.9 / spitze)) : 1;
+  return samples.map((s) => s * faktor);
 }
 
 export function zuBase64(bytes) {
@@ -58,27 +67,46 @@ async function zuSamples(blob) {
   return mono;
 }
 
+// Meldet beim Aufnehmen laufend die Lautstärke (0 bis 1).
+function messePegel(strom, beiPegel) {
+  const kontext = new AudioContext();
+  const messer = kontext.createAnalyser();
+  kontext.createMediaStreamSource(strom).connect(messer);
+  const werte = new Float32Array(messer.fftSize);
+  const uhr = setInterval(() => {
+    messer.getFloatTimeDomainData(werte);
+    const wert = Math.sqrt(werte.reduce((summe, s) => summe + s * s, 0) / werte.length);
+    beiPegel(Math.min(1, Math.sqrt(wert) * 2));
+  }, 80);
+  return () => { clearInterval(uhr); kontext.close(); };
+}
+
 // Startet die Aufnahme. `ende` liefert das Ergebnis nach stopp() oder nach 60 Sekunden.
-export async function starteAufnahme() {
-  const strom = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const spurenAus = () => strom.getTracks().forEach((spur) => spur.stop());
+export async function starteAufnahme({ beiPegel } = {}) {
+  const strom = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, autoGainControl: true, noiseSuppression: true, echoCancellation: false },
+  });
+  let pegelAus = () => {};
+  const spurenAus = () => { pegelAus(); strom.getTracks().forEach((spur) => spur.stop()); };
   try {
     const rekorder = new MediaRecorder(strom);
     const teile = [];
     rekorder.ondataavailable = (e) => { if (e.data.size) teile.push(e.data); };
     const gestoppt = new Promise((fertig) => { rekorder.onstop = fertig; });
     rekorder.start();
+    if (beiPegel) pegelAus = messePegel(strom, beiPegel);
     const stopp = () => { if (rekorder.state !== "inactive") rekorder.stop(); };
     const uhr = setTimeout(stopp, HOECHSTDAUER_MS);
     const ende = gestoppt.then(async () => {
       clearTimeout(uhr);
       spurenAus();
       const samples = teile.length ? await zuSamples(new Blob(teile, { type: rekorder.mimeType })) : new Float32Array(0);
-      const wav = zuWav(samples, RATE);
+      const wav = zuWav(verstaerke(samples), RATE);
       return {
         url: URL.createObjectURL(new Blob([wav], { type: "audio/wav" })),
         wavBase64: zuBase64(wav),
         still: istStill(samples),
+        leise: istLeise(samples),
       };
     });
     return { stopp, ende };

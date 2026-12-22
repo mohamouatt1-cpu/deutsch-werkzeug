@@ -5,6 +5,8 @@ import { SCHEMA_TIPPS, auftragTipps } from "./auftraege.js";
 import { starteAufnahme } from "./audio.js";
 import { sprich, spiele, stoppeStimme } from "./stimme.js";
 
+const ZU_STILL = "Ich habe fast nichts gehört. Geh näher ans Mikrofon oder prüfe, ob das richtige Mikrofon ausgewählt ist.";
+const LEISE = "Du warst recht leise. Ich habe die Aufnahme lauter gemacht. Geh für bessere Tipps näher ans Mikrofon.";
 const NICHT_VERSTANDEN = "Ich habe dich nicht gut verstanden. Nimm den Satz bitte noch einmal auf.";
 
 export async function holeTipps({ text, wavBase64, still, schluessel = ladeSchluessel(), fetchFn = fetch }) {
@@ -45,6 +47,8 @@ export function aufnahmeBaustein(text) {
   const meldung = element("p", { className: "baustein-meldung" });
   meldung.setAttribute("role", "status");
   const liste = element("ul", { className: "tipps" });
+  const pegel = element("meter", { min: 0, max: 1, low: 0.35, optimum: 1, value: 0, hidden: true });
+  pegel.setAttribute("aria-label", "Lautstärke");
   eigene.hidden = tippsHolen.hidden = true;
 
   let laufend = null;
@@ -75,23 +79,26 @@ export function aufnahmeBaustein(text) {
     aufnehmen.disabled = true;
     liste.replaceChildren();
     try {
-      laufend = await starteAufnahme();
+      laufend = await starteAufnahme({ beiPegel: (wert) => { pegel.value = wert; } });
       aufnehmen.disabled = false;
       aufnehmen.textContent = "■ Stopp";
       aufnehmen.classList.add("nimmt-auf");
       anhoeren.disabled = langsam.disabled = true;
       eigene.hidden = tippsHolen.hidden = true;
+      pegel.hidden = false;
       melde("Ich höre zu. Sprich jetzt und tippe dann auf „Stopp“.");
       const neu = await laufend.ende;
       if (aufnahme) URL.revokeObjectURL(aufnahme.url);
       aufnahme = neu;
       eigene.hidden = false;
       tippsHolen.hidden = neu.still;
-      melde(neu.still ? NICHT_VERSTANDEN : "Vergleiche dich zuerst selbst mit dem Vorbild. Hol dir dann Tipps.", neu.still);
+      if (neu.still) melde(ZU_STILL, true);
+      else melde(neu.leise ? LEISE : "Vergleiche dich zuerst selbst mit dem Vorbild. Hol dir dann Tipps.");
     } catch (fehler) {
       melde(mikrofonText(fehler), true);
     } finally {
       laufend = null;
+      pegel.hidden = true;
       aufnehmen.textContent = aufnahme ? "● Noch einmal" : "● Aufnehmen";
       aufnehmen.classList.remove("nimmt-auf");
       aufnehmen.disabled = anhoeren.disabled = langsam.disabled = false;
@@ -122,5 +129,5 @@ export function aufnahmeBaustein(text) {
     element("p", { className: "uebungssatz", textContent: text }),
     element("div", { className: "knopfreihe" }, anhoeren, langsam, aufnehmen),
     element("div", { className: "knopfreihe" }, eigene, tippsHolen),
-    meldung, liste);
+    pegel, meldung, liste);
 }

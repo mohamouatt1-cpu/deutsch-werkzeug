@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { zuWav, istStill, zuBase64 } from "../js/audio.js";
+import { zuWav, istStill, istLeise, verstaerke, zuBase64 } from "../js/audio.js";
 
 const sinus = (staerke, n = 16000) => Float32Array.from({ length: n }, (_, i) => staerke * Math.sin(i / 10));
 
@@ -37,4 +37,27 @@ test("kurzer Satz mit langer Pause gilt nicht als still", () => {
 test("zuBase64 verträgt lange Aufnahmen", () => {
   const w = zuWav(sinus(0.3, 16000 * 60), 16000);
   assert.deepEqual(new Uint8Array(Buffer.from(zuBase64(w), "base64")), w);
+});
+
+const spitze = (s) => s.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+
+test("leise Stimme gilt als leise, aber nicht als still", () => {
+  assert.equal(istStill(sinus(0.01)), false);
+  assert.equal(istLeise(sinus(0.01)), true);
+  assert.equal(istLeise(sinus(0.3)), false);
+});
+
+test("Grundrauschen gilt weiter als still", () => {
+  assert.equal(istStill(sinus(0.003)), true);
+});
+
+test("verstaerke hebt leise Aufnahmen an, höchstens zwölffach", () => {
+  assert.ok(Math.abs(spitze(verstaerke(sinus(0.1))) - 0.9) < 0.01);
+  assert.ok(Math.abs(spitze(verstaerke(sinus(0.01))) - 0.12) < 0.01);
+});
+
+test("verstaerke lässt laute und leere Aufnahmen unverändert", () => {
+  assert.ok(Math.abs(spitze(verstaerke(sinus(0.95))) - 0.95) < 0.01);
+  assert.equal(verstaerke(new Float32Array(0)).length, 0);
+  assert.equal(spitze(verstaerke(new Float32Array(10))), 0);
 });

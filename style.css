@@ -50,3 +50,4 @@ legend { font-weight: 600; padding: 0; }
 .tipps { margin: .5rem 0 0; padding-left: 1.2rem; }
 .tipps:empty { display: none; }
 button.nimmt-auf { background: var(--fehler); border-color: var(--fehler); color: light-dark(#ffffff, #2a0d0a); }
+meter { width: 100%; height: 1.25rem; margin-top: .75rem; }
