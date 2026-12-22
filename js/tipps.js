@@ -47,7 +47,7 @@ export function aufnahmeBaustein(text) {
   const meldung = element("p", { className: "baustein-meldung" });
   meldung.setAttribute("role", "status");
   const liste = element("ul", { className: "tipps" });
-  const pegel = element("meter", { min: 0, max: 1, low: 0.35, optimum: 1, value: 0, hidden: true });
+  const pegel = element("meter", { min: 0, max: 1, low: 0.18, optimum: 1, value: 0, hidden: true });
   pegel.setAttribute("aria-label", "Lautstärke");
   eigene.hidden = tippsHolen.hidden = true;
 

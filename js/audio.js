@@ -39,7 +39,8 @@ function lautstaerke(samples) {
   return lauteste;
 }
 export const istStill = (samples) => lautstaerke(samples) < 0.004;
-export const istLeise = (samples) => lautstaerke(samples) < 0.03;
+// Zählt erst nach dem Verstärken: Viele Handys liefern einen leisen Rohton, der danach gut hörbar ist.
+export const istLeise = (samples) => lautstaerke(verstaerke(samples)) < 0.1;
 
 // Hebt leise Aufnahmen an, zum Beispiel wenn der Laptop weit weg steht.
 export function verstaerke(samples) {

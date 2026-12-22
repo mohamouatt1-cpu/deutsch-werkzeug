@@ -61,3 +61,8 @@ test("verstaerke lässt laute und leere Aufnahmen unverändert", () => {
   assert.equal(verstaerke(new Float32Array(0)).length, 0);
   assert.equal(spitze(verstaerke(new Float32Array(10))), 0);
 });
+
+test("leiser Rohton vom Handy gilt nicht als leise, wenn das Verstärken reicht", () => {
+  assert.equal(istLeise(sinus(0.03)), false);
+  assert.equal(istLeise(sinus(0.02)), false);
+});
