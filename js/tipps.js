@@ -4,6 +4,7 @@ import { ladeSchluessel } from "./speicher.js";
 import { SCHEMA_TIPPS, auftragTipps } from "./auftraege.js";
 import { starteAufnahme } from "./audio.js";
 import { sprich, spiele, stoppeStimme } from "./stimme.js";
+import { element } from "./element.js";
 
 const ZU_STILL = "Ich habe fast nichts gehört. Geh näher ans Mikrofon oder prüfe, ob das richtige Mikrofon ausgewählt ist.";
 const LEISE = "Du warst recht leise. Ich habe die Aufnahme lauter gemacht. Geh für bessere Tipps näher ans Mikrofon.";
@@ -29,12 +30,6 @@ function mikrofonText(fehler) {
   if (fehler.name === "NotAllowedError") return "Das Mikrofon ist gesperrt. Tippe neben der Adresse auf das Symbol und erlaube das Mikrofon.";
   if (fehler.name === "NotFoundError") return "Ich finde kein Mikrofon an diesem Gerät.";
   return "Die Aufnahme hat nicht geklappt. Versuch es bitte noch einmal.";
-}
-
-function element(name, eigenschaften = {}, ...kinder) {
-  const e = Object.assign(document.createElement(name), eigenschaften);
-  e.append(...kinder);
-  return e;
 }
 
 export function aufnahmeBaustein(text) {

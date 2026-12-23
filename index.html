@@ -12,9 +12,26 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <header><h1>Mein Deutsch-Werkzeug</h1></header>
+  <header>
+    <h1>Mein Deutsch-Werkzeug</h1>
+    <nav aria-label="Bereiche">
+      <a href="#woerter">Wörter</a>
+      <a href="#aussprache">Aussprache</a>
+      <a href="#einstellungen">Einstellungen</a>
+    </nav>
+  </header>
   <main>
-    <section aria-labelledby="titel-test">
+    <section id="bereich-woerter" aria-label="Wörter" hidden>
+      <form id="wort-form">
+        <label for="wort">Wort oder Wendung</label>
+        <input id="wort" type="text" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="z. B. etwas in Kauf nehmen">
+        <button id="wort-suchen" type="submit">Erklären</button>
+      </form>
+      <p id="wort-meldung" class="baustein-meldung" role="status"></p>
+      <div id="wort-ergebnis"></div>
+    </section>
+
+    <section id="bereich-aussprache" aria-labelledby="titel-test" hidden>
       <h2 id="titel-test">Aussprache testen</h2>
       <p>Höre dir den Satz an, sprich ihn nach und vergleiche dich mit dem Vorbild.</p>
       <fieldset>
@@ -26,7 +43,7 @@
       <p class="hinweis">Die Tipps kommen von einer KI und können falsch sein. Deine Aufnahme geht erst an Google, wenn du auf „Tipps holen“ tippst.</p>
     </section>
 
-    <section aria-labelledby="titel-einstellungen">
+    <section id="bereich-einstellungen" aria-labelledby="titel-einstellungen" hidden>
       <h2 id="titel-einstellungen">Einstellungen</h2>
       <p id="schluessel-status"></p>
 

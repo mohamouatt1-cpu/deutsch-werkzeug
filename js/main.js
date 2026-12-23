@@ -1,6 +1,8 @@
 import { frageJson, fehlertext } from "./gemini.js";
 import { ladeSchluessel, speichereSchluessel, loescheSchluessel, ladeStimme, speichereStimme } from "./speicher.js";
 import { aufnahmeBaustein } from "./tipps.js";
+import { starteWoerter } from "./woerter.js";
+import { stoppeStimme } from "./stimme.js";
 
 // Vorläufige Testseite (Aufgabe 2 im Bauplan)
 const TESTSAETZE = [
@@ -65,3 +67,22 @@ for (const wahl of document.querySelectorAll('input[name="stimme"]')) {
   wahl.checked = wahl.value === ladeStimme();
   wahl.addEventListener("change", () => speichereStimme(wahl.value));
 }
+
+// Navigation über die Adresse (#woerter), damit „Zurück“ am Handy funktioniert.
+const BEREICHE = ["woerter", "aussprache", "einstellungen"];
+function zeigeBereich() {
+  const gewuenscht = location.hash.slice(1);
+  const start = ladeSchluessel() ? "woerter" : "einstellungen";
+  const aktiv = BEREICHE.includes(gewuenscht) ? gewuenscht : start;
+  stoppeStimme();
+  for (const name of BEREICHE) {
+    feld(`bereich-${name}`).hidden = name !== aktiv;
+    const link = document.querySelector(`nav a[href="#${name}"]`);
+    if (name === aktiv) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", zeigeBereich);
+starteWoerter();
+zeigeBereich();

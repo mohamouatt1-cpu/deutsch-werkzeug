@@ -21,7 +21,7 @@ header, main { max-width: 42rem; margin-inline: auto; padding: 1rem; }
 h1 { font-size: 1.3rem; margin: 0; }
 h2 { font-size: 1.5rem; margin: 0 0 .5rem; }
 h3 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
-section { background: var(--flaeche); border-radius: 12px; padding: 1.25rem; }
+main > section { background: var(--flaeche); border-radius: 12px; padding: 1.25rem; }
 a { color: var(--akzent); }
 li { margin-block: .4rem; }
 form { display: grid; gap: .5rem; }
@@ -37,7 +37,6 @@ button:disabled { opacity: .55; cursor: default; }
 #meldung { min-height: 1.6em; font-weight: 600; }
 #meldung.fehler { color: var(--fehler); }
 
-section + section { margin-top: 1rem; }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; padding: 0; }
 .wahl { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 400; }
@@ -51,3 +50,19 @@ legend { font-weight: 600; padding: 0; }
 .tipps:empty { display: none; }
 button.nimmt-auf { background: var(--fehler); border-color: var(--fehler); color: light-dark(#ffffff, #2a0d0a); }
 meter { width: 100%; height: 1.25rem; margin-top: .75rem; }
+
+nav { display: flex; gap: .25rem; margin-top: .5rem; }
+nav a { display: flex; align-items: center; min-height: 44px; padding: 0 .7rem; border-radius: 8px; font-weight: 600; text-decoration: none; }
+nav a[aria-current] { background: var(--akzent); color: var(--auf-akzent); }
+#wort-ergebnis { margin-top: 1rem; }
+#wort-ergebnis h2 { margin-top: 1.5rem; }
+dl { margin: .5rem 0 0; }
+dt { color: var(--leise); font-size: .95rem; }
+dd { margin: 0 0 .6rem; }
+.angaben { display: grid; grid-template-columns: max-content 1fr; gap: .15rem 1rem; }
+.angaben dd { margin: 0; min-width: 0; }
+.bedeutung { border-top: 1px solid light-dark(#d5dcd9, #3a4441); margin-top: 1.25rem; padding-top: 1rem; }
+.bedeutung h3, .bedeutung h4 { font-size: 1.05rem; margin: 0 0 .25rem; }
+.bedeutung h4 { margin-top: 1rem; }
+.erklaerung { font-size: 1.2rem; margin: 0; }
+.sprachebene { color: var(--leise); margin: .25rem 0 0; }
