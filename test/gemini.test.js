@@ -28,7 +28,13 @@ function falschesFetch(...antworten) {
   };
   return { fetchFn, aufrufe };
 }
-const frage = (fetchFn) => frageJson({ schluessel: "TEST", eingabe: "Hallo", schema: SCHEMA, fetchFn });
+const pause = async () => {}; // im Test nicht wirklich warten
+const frage = (fetchFn, extra = {}) => frageJson({ schluessel: "TEST", eingabe: "Hallo", schema: SCHEMA, fetchFn, pause, ...extra });
+const immer = (status, body = {}) => {
+  const modelle = [];
+  return { modelle, fetchFn: async (_url, init) => { modelle.push(JSON.parse(init.body).model); return antwort(status, body); } };
+};
+const LEICHT = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
 const hatArt = (art) => (f) => f instanceof GeminiFehler && f.art === art;
 
 test("sendet store:false und keinen Api-Revision-Header", async () => {
@@ -50,13 +56,13 @@ test("liest JSON aus dem letzten model_output", async () => {
 test("429 beim ersten Modell nutzt das andere Modell", async () => {
   const { fetchFn, aufrufe } = falschesFetch(antwort(429, {}), erfolg('{"a":2}'));
   assert.deepEqual(await frage(fetchFn), { a: 2 });
-  assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+  assert.deepEqual(aufrufe.map((x) => x.body.model), LEICHT.slice(0, 2));
 });
 
 test("gruendlich fragt zuerst das stärkere Modell", async () => {
   const { fetchFn, aufrufe } = falschesFetch(antwort(503, {}), erfolg('{"a":3}'));
   await frageJson({ schluessel: "TEST", eingabe: "x", schema: SCHEMA, gruendlich: true, fetchFn });
-  assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.8-flash", "gemini-3.6-flash"]);
 });
 
 test("Stimme weicht bei erreichtem Limit auf das zweite Stimmmodell aus", async () => {
@@ -66,14 +72,51 @@ test("Stimme weicht bei erreichtem Limit auf das zweite Stimmmodell aus", async 
   assert.deepEqual(aufrufe.map((x) => x.body.model), ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]);
 });
 
-test("429 bei beiden Modellen ergibt art limit", async () => {
-  const { fetchFn } = falschesFetch(antwort(429, {}), antwort(429, {}));
+test("429 bei allen Modellen ergibt art limit, ohne weitere Runden", async () => {
+  const { fetchFn, modelle } = immer(429);
   await assert.rejects(frage(fetchFn), hatArt("limit"));
+  assert.deepEqual(modelle, LEICHT);
 });
 
-test("503 bei beiden Modellen ergibt art ueberlastet", async () => {
-  const { fetchFn } = falschesFetch(antwort(503, {}), antwort(503, {}));
+test("503 bei allen Modellen wird in drei Runden versucht und nennt den Code", async () => {
+  const { fetchFn, modelle } = immer(503);
+  await assert.rejects(frage(fetchFn), (f) => hatArt("ueberlastet")(f) && /503/.test(fehlertext(f)));
+  assert.deepEqual(modelle, [...LEICHT, ...LEICHT, ...LEICHT]);
+});
+
+test("klappt es in der zweiten Runde, kommt das Ergebnis an", async () => {
+  const pausen = [];
+  let gewartet = 0;
+  const { fetchFn } = falschesFetch(...LEICHT.map(() => antwort(503, {})), erfolg('{"a":5}'));
+  const ergebnis = await frage(fetchFn, { pause: async (ms) => pausen.push(ms), beiWarten: () => gewartet++ });
+  assert.deepEqual(ergebnis, { a: 5 });
+  assert.equal(pausen.length, 1);
+  assert.ok(pausen[0] >= 1000 && pausen[0] <= 3000);
+  assert.equal(gewartet, 1);
+});
+
+test("Modell am Limit wird in der nächsten Runde nicht mehr gefragt", async () => {
+  const { fetchFn, aufrufe } = falschesFetch(antwort(503, {}), antwort(429, {}), antwort(429, {}), antwort(429, {}), erfolg('{"a":6}'));
+  assert.deepEqual(await frage(fetchFn), { a: 6 });
+  assert.equal(aufrufe.at(-1).body.model, LEICHT[0]);
+});
+
+test("überlastet und Limit gemischt ergibt art ueberlastet", async () => {
+  const fetchFn = async (_u, init) => antwort(JSON.parse(init.body).model === LEICHT[0] ? 503 : 429, {});
   await assert.rejects(frage(fetchFn), hatArt("ueberlastet"));
+});
+
+test("nicht mehr vorhandenes Modell wird übersprungen", async () => {
+  const { fetchFn } = falschesFetch(antwort(404, {}), erfolg('{"a":7}'));
+  assert.deepEqual(await frage(fetchFn), { a: 7 });
+});
+
+test("nach 45 Sekunden beginnt kein neuer Versuch", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  let aufrufe = 0;
+  const fetchFn = async () => { aufrufe++; t.mock.timers.tick(30_000); throw new DOMException("zu lange", "TimeoutError"); };
+  await assert.rejects(frage(fetchFn), hatArt("ueberlastet"));
+  assert.equal(aufrufe, 2);
 });
 
 test("403 ergibt art schluessel ohne zweiten Aufruf", async () => {
@@ -99,8 +142,7 @@ test("fetch wirft TypeError ergibt art offline", async () => {
 });
 
 test("Zeitüberschreitung ergibt art ueberlastet", async () => {
-  const zeit = () => new DOMException("zu lange", "TimeoutError");
-  const { fetchFn } = falschesFetch(zeit(), zeit());
+  const fetchFn = async () => { throw new DOMException("zu lange", "TimeoutError"); };
   await assert.rejects(frage(fetchFn), hatArt("ueberlastet"));
 });
 

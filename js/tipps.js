@@ -1,5 +1,5 @@
 // Aussprache-Tipps und der Baustein zum Anhören, Aufnehmen und Vergleichen.
-import { frageJson, fehlertext } from "./gemini.js";
+import { frageJson, fehlertext, WARTETEXT } from "./gemini.js";
 import { ladeSchluessel } from "./speicher.js";
 import { SCHEMA_TIPPS, auftragTipps } from "./auftraege.js";
 import { starteAufnahme } from "./audio.js";
@@ -10,7 +10,7 @@ const ZU_STILL = "Ich habe fast nichts gehört. Geh näher ans Mikrofon oder pr�
 const LEISE = "Du warst recht leise. Ich habe die Aufnahme lauter gemacht. Geh für bessere Tipps näher ans Mikrofon.";
 const NICHT_VERSTANDEN = "Ich habe dich nicht gut verstanden. Nimm den Satz bitte noch einmal auf.";
 
-export async function holeTipps({ text, wavBase64, still, schluessel = ladeSchluessel(), fetchFn = fetch }) {
+export async function holeTipps({ text, wavBase64, still, schluessel = ladeSchluessel(), fetchFn = fetch, beiWarten }) {
   if (still) return { verstanden: false, tipps: [] };
   const ergebnis = await frageJson({
     schluessel,
@@ -21,6 +21,7 @@ export async function holeTipps({ text, wavBase64, still, schluessel = ladeSchlu
     ],
     schema: SCHEMA_TIPPS,
     fetchFn,
+    beiWarten,
   });
   if (!ergebnis.verstanden) return { verstanden: false, tipps: [] };
   return { verstanden: true, tipps: (ergebnis.tipps ?? []).slice(0, 2) };
@@ -108,7 +109,10 @@ export function aufnahmeBaustein(text) {
     liste.replaceChildren();
     melde("Gemini hört sich deine Aufnahme an …");
     try {
-      const { verstanden, tipps } = await holeTipps({ text, ...gefragt });
+      const { verstanden, tipps } = await holeTipps({
+        text, ...gefragt,
+        beiWarten: () => { if (gefragt === aufnahme && !laufend) melde(WARTETEXT); },
+      });
       if (gefragt !== aufnahme || laufend) return; // inzwischen neu aufgenommen
       if (!verstanden) return melde(NICHT_VERSTANDEN, true);
       melde(tipps.length ? "Darauf kannst du achten:" : "Das klang gut.");

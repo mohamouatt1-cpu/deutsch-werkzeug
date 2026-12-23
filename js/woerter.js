@@ -1,5 +1,5 @@
 // Bereich „Wörter“: suchen, erklären, anzeigen.
-import { frageJson, fehlertext, GeminiFehler } from "./gemini.js";
+import { frageJson, fehlertext, GeminiFehler, WARTETEXT } from "./gemini.js";
 import { ladeSchluessel, ladeCache, speichereCache } from "./speicher.js";
 import { SCHEMA_WORT, auftragWort } from "./auftraege.js";
 import { sprich } from "./stimme.js";
@@ -7,12 +7,12 @@ import { element } from "./element.js";
 
 const HOECHSTLAENGE = 80;
 
-export async function erklaere(wort, { schluessel = ladeSchluessel(), fetchFn = fetch } = {}) {
+export async function erklaere(wort, { schluessel = ladeSchluessel(), fetchFn = fetch, beiWarten } = {}) {
   const suche = wort.trim().replace(/\s+/g, " ");
   if (!suche || suche.length > HOECHSTLAENGE) throw new RangeError("Eingabe leer oder zu lang");
   const bekannt = ladeCache(suche);
   if (bekannt) return bekannt;
-  const eintrag = await frageJson({ schluessel, eingabe: auftragWort(suche), schema: SCHEMA_WORT, fetchFn });
+  const eintrag = await frageJson({ schluessel, eingabe: auftragWort(suche), schema: SCHEMA_WORT, fetchFn, beiWarten });
   if (!eintrag.gefunden) return eintrag;
   if (!eintrag.bedeutungen?.length) throw new GeminiFehler("antwort");
   eintrag.bedeutungen = eintrag.bedeutungen.slice(0, 3);
@@ -93,7 +93,7 @@ export function starteWoerter() {
     ergebnis.replaceChildren();
     melde("Ich suche eine Erklärung …");
     try {
-      const eintrag = await erklaere(feld.value);
+      const eintrag = await erklaere(feld.value, { beiWarten: () => melde(WARTETEXT) });
       melde("");
       if (eintrag.gefunden) {
         ergebnis.append(zeigeEintrag(eintrag, melde));
