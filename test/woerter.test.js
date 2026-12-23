@@ -93,6 +93,9 @@ test("Auftrag verbietet Übersetzungen und enthält das Wort", () => {
   assert.match(auftragWort("ausschlaggebend"), /ausschlaggebend/);
 });
 
-test("DWDS-Adresse ist richtig kodiert", () => {
-  assert.equal(dwdsAdresse("etwas in Kauf nehmen"), "https://www.dwds.de/wb/etwas%20in%20Kauf%20nehmen");
+test("DWDS-Suche findet Wörter und Wendungen", () => {
+  assert.equal(dwdsAdresse("Rückstellung"), "https://www.dwds.de/?q=R%C3%BCckstellung");
+  assert.equal(dwdsAdresse("etwas in Kauf nehmen"), "https://www.dwds.de/?q=in%20Kauf%20nehmen");
+  assert.equal(dwdsAdresse("jemandem etwas beibringen"), "https://www.dwds.de/?q=beibringen");
+  assert.equal(dwdsAdresse("etwas"), "https://www.dwds.de/?q=etwas");
 });

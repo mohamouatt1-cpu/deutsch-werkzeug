@@ -20,7 +20,9 @@ export async function erklaere(wort, { schluessel = ladeSchluessel(), fetchFn = 
   return eintrag;
 }
 
-export const dwdsAdresse = (wort) => `https://www.dwds.de/wb/${encodeURIComponent(wort)}`;
+// Das DWDS findet Wendungen nur ohne Platzhalter: „in Kauf nehmen“ statt „etwas in Kauf nehmen“.
+export const dwdsAdresse = (wort) =>
+  `https://www.dwds.de/?q=${encodeURIComponent(wort.replace(/^((etwas|jemand(en|em)?|sich)\s+)+/i, ""))}`;
 
 function zeile(titel, inhalt) {
   const text = Array.isArray(inhalt) ? inhalt.filter(Boolean).join(", ") : inhalt;
